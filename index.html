@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E5A57">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="color-scheme" content="light">
+<title>Finanças da igreja</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E5A57'/%3E%3Ctext x='32' y='41' font-family='Arial' font-size='26' font-weight='700' fill='white' text-anchor='middle'%3ER%24%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F2F4F3; --surface:#FFFFFF; --ink:#17282B; --muted:#58686B; --line:#D3DBD9;
+  --primary:#0E5A57; --in:#1F7A4D; --out:#A9402D; --in-bg:#E4F1E9; --out-bg:#F6E5E0; --foco:#E0A526;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.45 'Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+h1,h2,h3{line-height:1.2;margin:0}
+h1{font-size:1.6rem;margin-bottom:16px}
+h2{font-size:1.25rem;margin-bottom:12px}
+h3{font-size:1.05rem;margin-bottom:8px}
+p{margin:0 0 10px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+.mudo{color:var(--muted)}
+.in{color:var(--in)} .out{color:var(--out)}
+
+/* estrutura */
+.menu{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+.menu button{background:none;border:0;border-radius:0;min-height:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 4px 8px;font-size:.8rem;color:var(--muted);cursor:pointer}
+.menu button[aria-current="page"]{color:var(--primary);font-weight:700;box-shadow:inset 0 3px 0 var(--primary)}
+.menu svg,.novo svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+main{padding:16px 16px 160px;max-width:860px;margin:0 auto}
+@media(min-width:900px){
+  .shell{display:grid;grid-template-columns:220px 1fr}
+  .menu{position:sticky;top:0;bottom:auto;left:auto;right:auto;height:100dvh;grid-template-columns:1fr;align-content:start;border-top:0;border-right:1px solid var(--line);padding:24px 12px;gap:4px}
+  .menu button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:1rem;padding:12px 14px;border-radius:8px}
+  .menu button[aria-current="page"]{background:#E3EEEC;box-shadow:none}
+  main{padding:28px 32px 90px;width:100%;margin:0}
+}
+.topo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:18px}
+.topo .igreja{color:var(--muted);font-size:.95rem}
+.navmes{display:flex;align-items:center;gap:6px}
+.navmes button{width:44px;padding:0;font-size:1.4rem;line-height:1}
+.navmes strong{min-width:11ch;text-align:center;font-size:1.1rem}
+
+/* botões e formulários */
+button{min-height:44px;border:1px solid #9AA9A7;border-radius:8px;background:#fff;padding:10px 16px;cursor:pointer}
+button:hover{background:#F3F6F5}
+button.primario{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
+button.primario:hover{background:#0B4947}
+button.perigo{color:var(--out);border-color:var(--out)}
+button[disabled]{opacity:.6;cursor:wait}
+button.link{border:0;background:none;padding:6px 8px;min-height:36px;color:var(--primary);font-weight:700}
+label{display:block;margin-bottom:14px;font-weight:700}
+input,select{display:block;width:100%;min-height:46px;margin-top:4px;padding:10px 12px;border:1px solid #8A9B99;border-radius:8px;background:#fff;font-weight:400}
+label.check{display:flex;align-items:center;gap:10px;font-weight:400}
+label.check input{width:22px;min-height:22px;margin:0}
+.erro{color:var(--out);font-weight:700;min-height:1.2em}
+.seg{min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;border:0;padding:0;margin:0 0 14px}
+.seg label{margin:0;position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none;width:1px;min-height:0}
+.seg span{display:block;text-align:center;padding:12px;border:2px solid var(--line);border-radius:8px;font-weight:700;cursor:pointer;background:#fff}
+.seg label:nth-child(1) input:checked+span{background:var(--in-bg);color:var(--in);border-color:var(--in)}
+.seg label:nth-child(2) input:checked+span{background:var(--out-bg);color:var(--out);border-color:var(--out)}
+.seg input:disabled+span{opacity:.6;cursor:default}
+.seg input:focus-visible+span{outline:3px solid var(--foco);outline-offset:2px}
+.filtros{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.filtros label{margin:0;font-weight:400;font-size:.9rem;color:var(--muted)}
+.novo{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:15;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+@media(min-width:900px){.novo{bottom:28px;right:32px}}
+
+/* conteúdo */
+.saldo{padding:0 0 18px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.saldo .valor{font-size:clamp(2.3rem,9vw,3.4rem);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.linhas{margin:14px 0 0;padding:0;list-style:none}
+.linhas li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.linhas li b{white-space:nowrap}
+.bloco{margin-bottom:28px}
+.selo{display:inline-block;padding:3px 10px;border-radius:99px;background:#EFE3C2;color:#5C4510;font-size:.9rem;font-weight:700;margin:0 0 14px}
+.lista{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.lista>li+li{border-top:1px solid var(--line)}
+.item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 14px;background:none;border:0;border-radius:0;text-align:left;min-height:0}
+div.item{cursor:default}
+.item .t{min-width:0}
+.item .t b{display:block;overflow-wrap:anywhere}
+.item .t span{color:var(--muted);font-size:.9rem}
+.item .v{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dia{margin:22px 0 6px;color:var(--muted);font-size:.95rem;font-weight:400}
+.cat{padding:10px 14px}
+.cat .l{display:flex;justify-content:space-between;gap:12px}
+.cat .l b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.barra{height:6px;background:#E6ECEA;border-radius:3px;margin-top:6px;overflow:hidden}
+.barra i{display:block;height:100%;border-radius:3px}
+i.in{background:var(--in)} i.out{background:var(--out)}
+.vazio{padding:28px 8px;text-align:center;color:var(--muted)}
+.rolagem{overflow-x:auto}
+.tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;background:var(--surface)}
+.tab th,.tab td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tab .n{text-align:right;white-space:nowrap}
+.tab tfoot td{font-weight:700;border-bottom:0}
+.bloco-tab{margin-bottom:24px}
+.barra-rel{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.modos{display:flex;gap:8px;margin-bottom:16px}
+.modos button[aria-pressed="true"]{background:var(--primary);color:#fff;border-color:var(--primary);font-weight:700}
+.pessoa{display:grid;grid-template-columns:1fr;gap:6px;padding:12px 14px}
+.pessoa small{color:var(--muted)}
+.pessoa select{margin:0}
+.linha-acao{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px}
+.hist li{padding:10px 14px;font-size:.95rem}
+.hist .q{display:block;color:var(--muted);font-size:.85rem}
+
+/* diálogos */
+dialog{border:0;border-radius:12px;padding:20px;width:min(520px,calc(100% - 24px));max-height:92dvh;box-shadow:0 12px 40px rgba(0,0,0,.3);color:var(--ink)}
+dialog::backdrop{background:rgba(15,35,36,.55)}
+dialog h2{margin-bottom:16px}
+.acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+
+/* entrar */
+.login{max-width:380px;margin:0 auto;padding:12vh 20px 40px}
+.login h1{margin-bottom:4px}
+.login p.mudo{margin-bottom:24px}
+.login button{width:100%}
+
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#17282B;color:#fff;padding:12px 16px;border-radius:8px;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+
+.so-print{display:none}
+@media print{
+  body{background:#fff;font-size:12pt}
+  .menu,.topo,.novo,.nao-imprimir,#toast{display:none!important}
+  main{padding:0;max-width:none}
+  .so-print{display:block}
+  .assinaturas{display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:70px}
+  .assinaturas div{border-top:1px solid #000;padding-top:6px;text-align:center}
+  .bloco-tab{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- Lançamento -->
+<dialog id="dlgLanc" aria-labelledby="dlgLancTitulo">
+  <form id="formLanc" novalidate>
+    <h2 id="dlgLancTitulo">Novo lançamento</h2>
+    <fieldset class="seg" data-change="tipo-lanc">
+      <label><input type="radio" name="tipo" value="entrada" checked><span>Entrada</span></label>
+      <label><input type="radio" name="tipo" value="saida"><span>Saída</span></label>
+    </fieldset>
+    <label>Valor (R$)<input name="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+    <label>Data<input type="date" name="data"></label>
+    <label>Categoria<select name="categoria_id"></select></label>
+    <label>Conta<select name="conta_id"></select></label>
+    <label>Descrição (opcional)<input name="descricao" maxlength="200" autocomplete="off"></label>
+    <p class="erro" id="erroLanc" role="alert"></p>
+    <div class="acoes">
+      <button type="submit" class="primario">Salvar lançamento</button>
+      <button type="button" data-act="fechar-dlg">Cancelar</button>
+      <button type="button" class="perigo" id="btnExcluir" data-act="excluir">Excluir lançamento</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Conta / categoria -->
+<dialog id="dlgCad" aria-labelledby="cadTitulo">
+  <form id="formCad" novalidate>
+    <h2 id="cadTitulo">Nova conta</h2>
+    <label>Nome<input name="nome" maxlength="60" autocomplete="off"></label>
+    <label id="cadSaldoW">Saldo inicial (R$)<input name="saldo" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+    <fieldset class="seg" id="cadTipoW">
+      <label><input type="radio" name="tipoc" value="entrada"><span>Entrada</span></label>
+      <label><input type="radio" name="tipoc" value="saida" checked><span>Saída</span></label>
+    </fieldset>
+    <label class="check"><input type="checkbox" name="ativa" checked> Em uso</label>
+    <p class="erro" id="erroCad" role="alert"></p>
+    <div class="acoes">
+      <button type="submit" class="primario">Salvar</button>
+      <button type="button" data-act="fechar-dlg">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ====== CONFIGURAÇÃO — preencha estas 3 linhas ====== */
+const SUPABASE_URL = 'https://shpiigcwtnfzokhumfaf.supabase.co/rest/v1/';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNocGlpZ2N3dG5mem9raHVtZmFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4NDYzMjksImV4cCI6MjEwNzQyMjMyOX0.TbRQmbdxs1lyrnivf75MJiH2RqusGXZn-jcIUPOFypg';
+const NOME_IGREJA = 'Igreja Batista Shalon Paranaguá';
+/* ==================================================== */
+
+const PAPEIS = { tesoureiro:'Tesoureiro', secretaria:'Secretária', diretor:'Diretoria', pastor:'Pastor' };
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const ICONES = {
+  resumo:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v7H4zM13 5h7v4h-7zM13 12h7v7h-7zM4 15h7v4H4z"/></svg>',
+  lanc:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg>',
+  rel:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6"/></svg>',
+  ajustes:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
+  mais:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'
+};
+
+/* ---------- utilidades ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' });
+const money = v => brl.format(Number(v) || 0);
+const r2 = n => Math.round(n * 100) / 100;
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function hoje(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function rotuloMes(ym){ const [a,m] = ym.split('-'); return `${MESES[+m-1]} de ${a}`; }
+function somaMes(ym, n){ let [a,m] = ym.split('-').map(Number); m += n; while(m > 12){ m -= 12; a++; } while(m < 1){ m += 12; a--; } return `${a}-${String(m).padStart(2,'0')}`; }
+function limitesMes(ym){ return [ym + '-01', somaMes(ym, 1) + '-01']; }
+function dataBR(iso){ return iso.split('-').reverse().join('/'); }
+function rotuloDia(iso){ const d = new Date(iso + 'T12:00:00'); return cap(d.toLocaleDateString('pt-BR', { weekday:'long' })) + ', ' + iso.slice(8,10); }
+function parseValor(txt){
+  let s = String(txt).replace(/[^\d,.\-]/g, '');
+  if(!s) return NaN;
+  if(s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? r2(n) : NaN;
+}
+const paraCampo = v => Number(v).toFixed(2).replace('.', ',');
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 4500); }
+function msgErro(e){
+  const m = (e && e.message) || String(e);
+  if(/row-level security|permission denied/i.test(m)) return 'Você não tem permissão para fazer isso.';
+  if(/violates foreign key/i.test(m)) return 'Este item já tem lançamentos e não pode ser removido. Marque-o como fora de uso.';
+  if(/duplicate key/i.test(m)) return 'Já existe um item com esse nome.';
+  if(/Invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+  if(/Failed to fetch|NetworkError/i.test(m)) return 'Sem conexão com a internet. Tente novamente.';
+  return m;
+}
+const setErro = (sel, msg) => { $(sel).textContent = msg || ''; };
+
+/* ---------- estado ---------- */
+let sb;
+const state = {
+  user:null, perfil:null, view:'resumo',
+  mes: hoje().slice(0,7), ano: new Date().getFullYear(), relModo:'mes',
+  contas:[], categorias:[], perfis:[], fechados:new Set(),
+  lancs:[], saldos:[], rel:null, historico:[],
+  filtro:{ tipo:'', conta:'' }, editId:null, cad:null
+};
+const ehEditor = () => ['tesoureiro','secretaria'].includes(state.perfil?.papel);
+const ehTesoureiro = () => state.perfil?.papel === 'tesoureiro';
+const mesFechado = ym => state.fechados.has(ym + '-01');
+const nomeCat = id => state.categorias.find(c => c.id === id)?.nome ?? '—';
+const nomeConta = id => state.contas.find(c => c.id === id)?.nome ?? '—';
+const nomePessoa = id => { const p = state.perfis.find(x => x.id === id); return p ? (p.nome || p.email) : 'Alguém'; };
+
+/* ---------- dados ---------- */
+async function buscarTudo(montar){
+  const tam = 1000; let de = 0; const todos = [];
+  for(;;){
+    const { data, error } = await montar().range(de, de + tam - 1);
+    if(error) throw error;
+    todos.push(...data);
+    if(data.length < tam) break;
+    de += tam;
+  }
+  return todos;
+}
+async function carregarBase(){
+  const [c, k, f, p] = await Promise.all([
+    sb.from('contas').select('*').order('nome'),
+    sb.from('categorias').select('*').order('nome'),
+    sb.from('fechamentos').select('mes'),
+    sb.from('perfis').select('*').order('nome')
+  ]);
+  for(const r of [c, k, f, p]) if(r.error) throw r.error;
+  state.contas = c.data; state.categorias = k.data; state.perfis = p.data;
+  state.fechados = new Set(f.data.map(x => x.mes));
+}
+async function carregarMes(){
+  const [ini, fim] = limitesMes(state.mes);
+  state.lancs = await buscarTudo(() => sb.from('lancamentos').select('*').gte('data', ini).lt('data', fim)
+    .order('data', { ascending:false }).order('criado_em', { ascending:false }).order('id'));
+}
+async function carregarSaldos(){
+  const { data, error } = await sb.from('saldos_contas').select('*').order('nome');
+  if(error) throw error;
+  state.saldos = data;
+}
+async function carregarRel(){
+  let ini, fim;
+  if(state.relModo === 'mes') [ini, fim] = limitesMes(state.mes);
+  else { ini = `${state.ano}-01-01`; fim = `${state.ano + 1}-01-01`; }
+  const [lancs, ant] = await Promise.all([
+    buscarTudo(() => sb.from('lancamentos').select('*').gte('data', ini).lt('data', fim).order('data').order('criado_em').order('id')),
+    sb.rpc('saldo_ate', { dia: ini })
+  ]);
+  if(ant.error) throw ant.error;
+  state.rel = { lancs, anterior: Number(ant.data) || 0 };
+}
+async function carregarHistorico(){
+  const { data, error } = await sb.from('historico').select('*').order('feito_em', { ascending:false }).limit(40);
+  if(error) throw error;
+  state.historico = data;
+}
+async function irPara(view){
+  state.view = view;
+  render(true);
+  try{
+    if(view === 'resumo'){ await Promise.all([carregarMes(), carregarSaldos()]); }
+    else if(view === 'lanc'){ await carregarMes(); }
+    else if(view === 'rel'){ await carregarRel(); }
+    else if(view === 'ajustes'){ await Promise.all([carregarHistorico(), carregarBase()]); }
+  }catch(e){ toast(msgErro(e)); }
+  render();
+}
+
+/* ---------- cálculos ---------- */
+function totais(l){
+  let e = 0, s = 0;
+  for(const x of l){ if(x.tipo === 'entrada') e += Number(x.valor); else s += Number(x.valor); }
+  e = r2(e); s = r2(s);
+  return { e, s, r: r2(e - s) };
+}
+function porCategoria(l, tipo){
+  const m = new Map();
+  for(const x of l) if(x.tipo === tipo) m.set(x.categoria_id, (m.get(x.categoria_id) || 0) + Number(x.valor));
+  return [...m].map(([id, v]) => ({ nome: nomeCat(id), v: r2(v) })).sort((a, b) => b.v - a.v);
+}
+
+/* ---------- telas ---------- */
+function renderLogin(){
+  app.innerHTML = `<div class="login">
+    <h1>${esc(NOME_IGREJA)}</h1>
+    <p class="mudo">Controle financeiro</p>
+    <form id="formLogin" novalidate>
+      <label>E-mail<input type="email" name="email" autocomplete="username" inputmode="email"></label>
+      <label>Senha<input type="password" name="senha" autocomplete="current-password"></label>
+      <p class="erro" id="erroLogin" role="alert"></p>
+      <button class="primario" type="submit">Entrar</button>
+    </form>
+    <p class="mudo" style="margin-top:20px">Sem acesso? Peça ao tesoureiro para cadastrar você.</p>
+  </div>`;
+}
+
+function render(carregando){
+  if(!state.user){ renderLogin(); return; }
+  const v = state.view;
+  const itens = [['resumo','Resumo'],['lanc','Lançamentos'],['rel','Relatórios'],['ajustes','Ajustes']];
+  const menu = itens.map(([k, n]) => `<button data-act="nav" data-view="${k}"${k === v ? ' aria-current="page"' : ''}>${ICONES[k]}<span>${n}</span></button>`).join('');
+  const corpo = carregando ? '<p class="vazio">Carregando…</p>' : ({ resumo:vResumo, lanc:vLanc, rel:vRel, ajustes:vAjustes })[v]();
+  const novo = (!carregando && ehEditor() && (v === 'resumo' || v === 'lanc'))
+    ? `<button class="primario novo" data-act="novo">${ICONES.mais}<span>Novo lançamento</span></button>` : '';
+  app.innerHTML = `<div class="shell"><nav class="menu" aria-label="Seções">${menu}</nav><main>${cabecalho()}${corpo}</main>${novo}</div>`;
+}
+
+function cabecalho(){
+  const v = state.view; let nav = '';
+  if(v === 'resumo' || v === 'lanc' || (v === 'rel' && state.relModo === 'mes')){
+    nav = `<div class="navmes"><button data-act="mes-ant" aria-label="Mês anterior">‹</button><strong>${esc(cap(rotuloMes(state.mes)))}</strong><button data-act="mes-prox" aria-label="Próximo mês">›</button></div>`;
+  }else if(v === 'rel'){
+    nav = `<div class="navmes"><button data-act="ano-ant" aria-label="Ano anterior">‹</button><strong>${state.ano}</strong><button data-act="ano-prox" aria-label="Próximo ano">›</button></div>`;
+  }
+  return `<header class="topo"><div class="igreja">${esc(NOME_IGREJA)}</div>${nav}</header>`;
+}
+
+function barras(lista, cls){
+  if(!lista.length) return '<p class="vazio">Nenhum lançamento neste mês.</p>';
+  const max = Math.max(...lista.map(x => x.v), 1);
+  return `<ul class="lista">${lista.map(x => `<li class="cat"><div class="l"><span>${esc(x.nome)}</span><b class="${cls}">${money(x.v)}</b></div><div class="barra"><i class="${cls}" style="width:${(x.v / max * 100).toFixed(1)}%"></i></div></li>`).join('')}</ul>`;
+}
+
+function vResumo(){
+  const t = totais(state.lancs);
+  const total = r2(state.saldos.reduce((a, s) => a + Number(s.saldo), 0));
+  const visiveis = state.saldos.filter(s => s.ativa || Number(s.saldo) !== 0);
+  const fechado = mesFechado(state.mes);
+  return `<h1>Resumo</h1>
+  ${fechado ? '<span class="selo">Mês fechado</span>' : ''}
+  <section class="saldo" aria-label="Saldo total">
+    <div class="mudo">Saldo total das contas</div>
+    <div class="valor">${money(total)}</div>
+    <ul class="linhas">
+      ${visiveis.map(s => `<li><span>${esc(s.nome)}</span><b>${money(s.saldo)}</b></li>`).join('')}
+    </ul>
+  </section>
+  <section class="bloco" aria-label="Movimento do mês">
+    <h2>Movimento de ${esc(rotuloMes(state.mes))}</h2>
+    <ul class="linhas">
+      <li><span>Entradas</span><b class="in">+ ${money(t.e)}</b></li>
+      <li><span>Saídas</span><b class="out">− ${money(t.s)}</b></li>
+      <li><span>Resultado do mês</span><b>${money(t.r)}</b></li>
+    </ul>
+  </section>
+  <section class="bloco"><h2>Entradas por categoria</h2>${barras(porCategoria(state.lancs, 'entrada'), 'in')}</section>
+  <section class="bloco"><h2>Saídas por categoria</h2>${barras(porCategoria(state.lancs, 'saida'), 'out')}</section>`;
+}
+
+function vLanc(){
+  const f = state.filtro;
+  const l = state.lancs.filter(x => (!f.tipo || x.tipo === f.tipo) && (!f.conta || x.conta_id === f.conta));
+  const fechado = mesFechado(state.mes);
+  const editavel = ehEditor() && !fechado;
+  const grupos = [];
+  for(const x of l){
+    const g = grupos[grupos.length - 1];
+    if(g && g.data === x.data) g.itens.push(x); else grupos.push({ data:x.data, itens:[x] });
+  }
+  const linha = x => {
+    const sinal = x.tipo === 'entrada' ? '+' : '−';
+    const corpo = `<span class="t"><b>${esc(x.descricao || nomeCat(x.categoria_id))}</b><span>${esc(nomeCat(x.categoria_id))} · ${esc(nomeConta(x.conta_id))}</span></span><span class="v ${x.tipo === 'entrada' ? 'in' : 'out'}">${sinal} ${money(x.valor)}</span>`;
+    return editavel ? `<li><button class="item" data-act="editar" data-id="${esc(x.id)}">${corpo}</button></li>` : `<li><div class="item">${corpo}</div></li>`;
+  };
+  return `<h1>Lançamentos</h1>
+  ${fechado ? '<span class="selo">Mês fechado: não aceita alterações</span>' : ''}
+  <div class="filtros">
+    <label>Tipo<select data-change="filtro" data-campo="tipo">
+      <option value="">Todos</option>
+      <option value="entrada"${f.tipo === 'entrada' ? ' selected' : ''}>Entradas</option>
+      <option value="saida"${f.tipo === 'saida' ? ' selected' : ''}>Saídas</option></select></label>
+    <label>Conta<select data-change="filtro" data-campo="conta">
+      <option value="">Todas</option>
+      ${state.contas.map(c => `<option value="${esc(c.id)}"${f.conta === c.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
+  </div>
+  ${grupos.length ? grupos.map(g => `<h2 class="dia">${esc(rotuloDia(g.data))}</h2><ul class="lista">${g.itens.map(linha).join('')}</ul>`).join('') : '<p class="vazio">Nenhum lançamento neste mês.</p>'}`;
+}
+
+function vRel(){
+  const r = state.rel; if(!r) return '';
+  const t = totais(r.lancs);
+  const final = r2(r.anterior + t.r);
+  const periodo = state.relModo === 'mes' ? cap(rotuloMes(state.mes)) : `Ano de ${state.ano}`;
+  const tabCat = (titulo, lista, total) => `<div class="bloco-tab"><h3>${titulo}</h3>${lista.length
+    ? `<table class="tab"><tbody>${lista.map(x => `<tr><td>${esc(x.nome)}</td><td class="n">${money(x.v)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="n">${money(total)}</td></tr></tfoot></table>`
+    : '<p class="mudo">Nenhum lançamento no período.</p>'}</div>`;
+  let meses = '';
+  if(state.relModo === 'ano'){
+    const m = Array.from({ length:12 }, () => ({ e:0, s:0 }));
+    for(const x of r.lancs){ const i = Number(x.data.slice(5, 7)) - 1; if(x.tipo === 'entrada') m[i].e += Number(x.valor); else m[i].s += Number(x.valor); }
+    meses = `<div class="bloco-tab"><h3>Mês a mês</h3><div class="rolagem"><table class="tab"><thead><tr><th>Mês</th><th class="n">Entradas</th><th class="n">Saídas</th><th class="n">Resultado</th></tr></thead><tbody>${m.map((x, i) => `<tr><td>${cap(MESES[i])}</td><td class="n">${money(x.e)}</td><td class="n">${money(x.s)}</td><td class="n">${money(x.e - x.s)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }
+  return `<h1>Relatórios</h1>
+  <div class="modos nao-imprimir">
+    <button data-act="rel-modo" data-modo="mes" aria-pressed="${state.relModo === 'mes'}">Mensal</button>
+    <button data-act="rel-modo" data-modo="ano" aria-pressed="${state.relModo === 'ano'}">Anual</button>
+  </div>
+  <div class="barra-rel nao-imprimir">
+    <button data-act="csv">Baixar planilha (CSV)</button>
+    <button data-act="imprimir">Imprimir ou salvar em PDF</button>
+  </div>
+  <section id="relatorio">
+    <h2 class="so-print" style="font-size:1.5rem">${esc(NOME_IGREJA)}: prestação de contas</h2>
+    <h2>${esc(periodo)}</h2>
+    <div class="bloco-tab"><table class="tab"><tbody>
+      <tr><td>Saldo anterior</td><td class="n">${money(r.anterior)}</td></tr>
+      <tr><td>Entradas</td><td class="n in">+ ${money(t.e)}</td></tr>
+      <tr><td>Saídas</td><td class="n out">− ${money(t.s)}</td></tr>
+    </tbody><tfoot><tr><td>Saldo final</td><td class="n">${money(final)}</td></tr></tfoot></table></div>
+    ${meses}
+    ${tabCat('Entradas por categoria', porCategoria(r.lancs, 'entrada'), t.e)}
+    ${tabCat('Saídas por categoria', porCategoria(r.lancs, 'saida'), t.s)}
+    <div class="assinaturas so-print"><div>Tesoureiro</div><div>Pastor</div></div>
+  </section>`;
+}
+
+function vAjustes(){
+  const p = state.perfil;
+  let h = `<h1>Ajustes</h1>
+  <section class="bloco"><h2>Minha conta</h2>
+    <p><b>${esc(p.nome || p.email)}</b> · ${esc(PAPEIS[p.papel])}</p>
+    <p class="mudo">${esc(p.email)}</p>
+    <form id="formSenha" novalidate>
+      <label>Nova senha (mínimo 8 caracteres)<input type="password" name="senha" autocomplete="new-password"></label>
+      <p class="erro" id="erroSenha" role="alert"></p>
+      <div class="acoes"><button class="primario" type="submit">Trocar senha</button><button type="button" data-act="sair">Sair</button></div>
+    </form>
+  </section>`;
+  if(ehTesoureiro()){
+    const linhaConta = c => `<li><div class="linha-acao"><span><b>${esc(c.nome)}</b>${c.ativa ? '' : ' (fora de uso)'}<br><span class="mudo">Saldo inicial ${money(c.saldo_inicial)}</span></span><button class="link" data-act="cad-edit-conta" data-id="${esc(c.id)}">Editar</button></div></li>`;
+    const linhaCat = c => `<li><div class="linha-acao"><span><b>${esc(c.nome)}</b>${c.ativa ? '' : ' (fora de uso)'}<br><span class="mudo">${c.tipo === 'entrada' ? 'Entrada' : 'Saída'}</span></span><button class="link" data-act="cad-edit-cat" data-id="${esc(c.id)}">Editar</button></div></li>`;
+    const meses = Array.from({ length:6 }, (_, i) => somaMes(hoje().slice(0, 7), -i));
+    h += `<section class="bloco"><h2>Contas</h2><ul class="lista">${state.contas.map(linhaConta).join('')}</ul><div class="acoes" style="margin-top:10px"><button data-act="cad-novo-conta">Nova conta</button></div></section>
+    <section class="bloco"><h2>Categorias</h2><ul class="lista">${state.categorias.map(linhaCat).join('')}</ul><div class="acoes" style="margin-top:10px"><button data-act="cad-novo-cat">Nova categoria</button></div></section>
+    <section class="bloco"><h2>Pessoas com acesso</h2>
+      <p class="mudo">Novas pessoas entram como Diretoria (só consulta). Cadastre usuários no painel do Supabase.</p>
+      <ul class="lista">${state.perfis.map(u => `<li class="pessoa"><div><b>${esc(u.nome || u.email)}</b><br><small>${esc(u.email)}</small></div>
+        <select data-change="papel" data-id="${esc(u.id)}" aria-label="Papel de ${esc(u.nome || u.email)}"${u.id === p.id ? ' disabled' : ''}>
+          ${Object.entries(PAPEIS).map(([k, n]) => `<option value="${k}"${u.papel === k ? ' selected' : ''}>${n}</option>`).join('')}
+        </select>
+        <div><button class="link" data-act="renomear" data-id="${esc(u.id)}">Alterar nome</button></div></li>`).join('')}</ul>
+    </section>
+    <section class="bloco"><h2>Fechamento de meses</h2>
+      <p class="mudo">Mês fechado não aceita inclusão, alteração nem exclusão de lançamentos.</p>
+      <ul class="lista">${meses.map(ym => `<li><div class="linha-acao"><span><b>${esc(cap(rotuloMes(ym)))}</b><br><span class="mudo">${mesFechado(ym) ? 'Fechado' : 'Aberto'}</span></span>
+        <button data-act="${mesFechado(ym) ? 'reabrir-mes' : 'fechar-mes'}" data-ym="${ym}">${mesFechado(ym) ? 'Reabrir mês' : 'Fechar mês'}</button></div></li>`).join('')}</ul>
+    </section>`;
+  }
+  const verbo = { 'inclusão':'incluiu', 'alteração':'alterou', 'exclusão':'excluiu' };
+  const resumo = d => d ? `${d.tipo === 'entrada' ? 'entrada' : 'saída'} de ${money(d.valor)} (${esc(nomeCat(d.categoria_id))}, ${dataBR(d.data)})` : '';
+  h += `<section class="bloco"><h2>Histórico de alterações</h2>
+    ${state.historico.length ? `<ul class="lista hist">${state.historico.map(x => `<li><span class="q">${esc(new Date(x.feito_em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }))}</span>${esc(nomePessoa(x.feito_por))} ${verbo[x.acao] || esc(x.acao)} ${resumo(x.dados_novos || x.dados_antigos)}</li>`).join('')}</ul>` : '<p class="vazio">Nenhuma alteração registrada ainda.</p>'}
+  </section>`;
+  return h;
+}
+
+/* ---------- lançamento (janela) ---------- */
+function preencherSelects(tipo, catSel, contaSel){
+  const f = $('#formLanc').elements;
+  const cats = state.categorias.filter(c => c.tipo === tipo && (c.ativa || c.id === catSel));
+  f.categoria_id.innerHTML = cats.map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
+  if(catSel && cats.some(c => c.id === catSel)) f.categoria_id.value = catSel;
+  const cts = state.contas.filter(c => c.ativa || c.id === contaSel);
+  const atual = f.conta_id.value;
+  f.conta_id.innerHTML = cts.map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
+  const quer = contaSel || atual;
+  if(quer && cts.some(c => c.id === quer)) f.conta_id.value = quer;
+}
+function abrirLanc(id){
+  const f = $('#formLanc').elements;
+  const x = id ? state.lancs.find(l => l.id === id) : null;
+  state.editId = id || null;
+  $('#dlgLancTitulo').textContent = x ? 'Editar lançamento' : 'Novo lançamento';
+  f.tipo.value = x ? x.tipo : 'entrada';
+  f.valor.value = x ? paraCampo(x.valor) : '';
+  f.data.value = x ? x.data : (state.mes === hoje().slice(0, 7) ? hoje() : state.mes + '-01');
+  f.conta_id.innerHTML = '';
+  preencherSelects(f.tipo.value, x?.categoria_id, x?.conta_id || state.ultimaConta);
+  f.descricao.value = x?.descricao || '';
+  $('#btnExcluir').hidden = !x;
+  setErro('#erroLanc', '');
+  $('#dlgLanc').showModal();
+}
+async function salvarLanc(){
+  const f = $('#formLanc').elements;
+  const valor = parseValor(f.valor.value);
+  if(!(valor > 0)) return setErro('#erroLanc', 'Informe um valor maior que zero. Exemplo: 150,00');
+  if(!f.data.value) return setErro('#erroLanc', 'Informe a data do lançamento.');
+  if(!f.categoria_id.value) return setErro('#erroLanc', 'Escolha uma categoria.');
+  if(!f.conta_id.value) return setErro('#erroLanc', 'Escolha uma conta.');
+  const reg = { tipo:f.tipo.value, valor, data:f.data.value, categoria_id:f.categoria_id.value, conta_id:f.conta_id.value, descricao:f.descricao.value.trim() || null };
+  const btn = $('#formLanc button[type=submit]'); btn.disabled = true;
+  try{
+    const q = state.editId ? sb.from('lancamentos').update(reg).eq('id', state.editId) : sb.from('lancamentos').insert(reg);
+    const { data, error } = await q.select();
+    if(error) return setErro('#erroLanc', msgErro(error));
+    if(!data.length) return setErro('#erroLanc', 'Você não tem permissão para alterar este lançamento.');
+    $('#dlgLanc').close();
+    toast(state.editId ? 'Lançamento salvo.' : 'Lançamento incluído.');
+    state.ultimaConta = reg.conta_id;
+    state.mes = reg.data.slice(0, 7);
+    await irPara(state.view === 'lanc' ? 'lanc' : 'resumo');
+  }catch(e){ setErro('#erroLanc', msgErro(e)); }
+  finally{ btn.disabled = false; }
+}
+async function excluirLanc(){
+  if(!state.editId) return;
+  if(!confirm('Excluir este lançamento? A exclusão fica registrada no histórico.')) return;
+  const { data, error } = await sb.from('lancamentos').delete().eq('id', state.editId).select();
+  if(error) return setErro('#erroLanc', msgErro(error));
+  if(!data.length) return setErro('#erroLanc', 'Você não tem permissão para excluir este lançamento.');
+  $('#dlgLanc').close();
+  toast('Lançamento excluído.');
+  await irPara(state.view);
+}
+
+/* ---------- conta / categoria (janela) ---------- */
+function abrirCad(kind, id){
+  const f = $('#formCad').elements;
+  const x = id ? (kind === 'conta' ? state.contas : state.categorias).find(i => i.id === id) : null;
+  state.cad = { kind, id };
+  $('#cadTitulo').textContent = (x ? 'Editar ' : 'Nova ') + (kind === 'conta' ? 'conta' : 'categoria');
+  f.nome.value = x?.nome || '';
+  $('#cadSaldoW').hidden = kind !== 'conta';
+  $('#cadTipoW').hidden = kind !== 'cat';
+  f.saldo.value = x ? paraCampo(x.saldo_inicial) : '';
+  if(kind === 'cat'){ f.tipoc.value = x?.tipo || 'saida'; for(const r of f.tipoc) r.disabled = !!x; }
+  f.ativa.checked = x ? x.ativa : true;
+  setErro('#erroCad', '');
+  $('#dlgCad').showModal();
+}
+async function salvarCad(){
+  const f = $('#formCad').elements; const { kind, id } = state.cad;
+  const nome = f.nome.value.trim();
+  if(!nome) return setErro('#erroCad', 'Informe o nome.');
+  let q;
+  if(kind === 'conta'){
+    const saldo = f.saldo.value.trim() === '' ? 0 : parseValor(f.saldo.value);
+    if(!Number.isFinite(saldo)) return setErro('#erroCad', 'Informe o saldo inicial em reais. Exemplo: 1.500,00');
+    const reg = { nome, saldo_inicial:saldo, ativa:f.ativa.checked };
+    q = id ? sb.from('contas').update(reg).eq('id', id) : sb.from('contas').insert(reg);
+  }else{
+    const reg = { nome, ativa:f.ativa.checked };
+    if(!id) reg.tipo = f.tipoc.value;
+    q = id ? sb.from('categorias').update(reg).eq('id', id) : sb.from('categorias').insert(reg);
+  }
+  const { data, error } = await q.select();
+  if(error) return setErro('#erroCad', msgErro(error));
+  if(!data.length) return setErro('#erroCad', 'Você não tem permissão para fazer isso.');
+  $('#dlgCad').close();
+  await carregarBase();
+  render();
+}
+
+/* ---------- exportação ---------- */
+function baixarCSV(){
+  if(!state.rel) return;
+  const seguro = s => { s = String(s ?? ''); return /^[=+\-@\t\r]/.test(s) ? "'" + s : s; };
+  const linhas = [['Data', 'Tipo', 'Categoria', 'Conta', 'Descrição', 'Valor']];
+  for(const x of state.rel.lancs){
+    linhas.push([dataBR(x.data), x.tipo === 'entrada' ? 'Entrada' : 'Saída', seguro(nomeCat(x.categoria_id)), seguro(nomeConta(x.conta_id)), seguro(x.descricao), paraCampo(x.valor)]);
+  }
+  const csv = '\uFEFF' + linhas.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+  const nome = state.relModo === 'mes' ? `lancamentos-${state.mes}.csv` : `lancamentos-${state.ano}.csv`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+  a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- ações (cliques) ---------- */
+const acoes = {
+  nav: el => irPara(el.dataset.view),
+  'mes-ant': () => { state.mes = somaMes(state.mes, -1); return irPara(state.view); },
+  'mes-prox': () => { state.mes = somaMes(state.mes, 1); return irPara(state.view); },
+  'ano-ant': () => { state.ano--; return irPara('rel'); },
+  'ano-prox': () => { state.ano++; return irPara('rel'); },
+  'rel-modo': el => { state.relModo = el.dataset.modo; return irPara('rel'); },
+  novo: () => abrirLanc(),
+  editar: el => abrirLanc(el.dataset.id),
+  'fechar-dlg': el => el.closest('dialog').close(),
+  excluir: () => excluirLanc(),
+  csv: () => baixarCSV(),
+  imprimir: () => window.print(),
+  'cad-novo-conta': () => abrirCad('conta'),
+  'cad-edit-conta': el => abrirCad('conta', el.dataset.id),
+  'cad-novo-cat': () => abrirCad('cat'),
+  'cad-edit-cat': el => abrirCad('cat', el.dataset.id),
+  renomear: async el => {
+    const u = state.perfis.find(x => x.id === el.dataset.id); if(!u) return;
+    const nome = prompt('Nome desta pessoa:', u.nome || '');
+    if(nome === null || !nome.trim()) return;
+    const { data, error } = await sb.from('perfis').update({ nome:nome.trim() }).eq('id', u.id).select();
+    if(error) throw error;
+    if(!data.length) throw new Error('Você não tem permissão para fazer isso.');
+    await carregarBase();
+    if(u.id === state.perfil.id) state.perfil.nome = nome.trim();
+    render();
+  },
+  'fechar-mes': async el => {
+    if(!confirm(`Fechar ${rotuloMes(el.dataset.ym)}? Ninguém poderá incluir, alterar ou excluir lançamentos desse mês até você reabri-lo.`)) return;
+    const { error } = await sb.from('fechamentos').insert({ mes: el.dataset.ym + '-01' });
+    if(error) throw error;
+    await carregarBase(); render(); toast('Mês fechado.');
+  },
+  'reabrir-mes': async el => {
+    if(!confirm(`Reabrir ${rotuloMes(el.dataset.ym)}? Os lançamentos desse mês poderão ser alterados novamente.`)) return;
+    const { error } = await sb.from('fechamentos').delete().eq('mes', el.dataset.ym + '-01');
+    if(error) throw error;
+    await carregarBase(); render(); toast('Mês reaberto.');
+  },
+  sair: async () => { await sb.auth.signOut(); }
+};
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if(!el) return;
+  try{ await acoes[el.dataset.act]?.(el); }catch(err){ toast(msgErro(err)); }
+});
+
+const mudancas = {
+  filtro: el => { state.filtro[el.dataset.campo] = el.value; render(); },
+  'tipo-lanc': () => { const f = $('#formLanc').elements; preencherSelects(f.tipo.value); },
+  papel: async el => {
+    const { data, error } = await sb.from('perfis').update({ papel:el.value }).eq('id', el.dataset.id).select();
+    if(error) throw error;
+    if(!data.length) throw new Error('Você não tem permissão para fazer isso.');
+    await carregarBase(); render(); toast('Papel atualizado.');
+  }
+};
+document.addEventListener('change', async e => {
+  const el = e.target.closest('[data-change]'); if(!el) return;
+  try{ await mudancas[el.dataset.change]?.(el); }catch(err){ toast(msgErro(err)); render(); }
+});
+
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = e.target.id;
+  try{
+    if(id === 'formLogin'){
+      const f = e.target.elements;
+      if(!f.email.value.trim() || !f.senha.value) return setErro('#erroLogin', 'Informe o e-mail e a senha.');
+      const btn = e.target.querySelector('button'); btn.disabled = true;
+      const { data, error } = await sb.auth.signInWithPassword({ email:f.email.value.trim(), password:f.senha.value });
+      btn.disabled = false;
+      if(error) return setErro('#erroLogin', msgErro(error));
+      await entrar(data.user);
+    }else if(id === 'formLanc'){ await salvarLanc(); }
+    else if(id === 'formCad'){ await salvarCad(); }
+    else if(id === 'formSenha'){
+      const senha = e.target.elements.senha.value;
+      if(senha.length < 8) return setErro('#erroSenha', 'A senha precisa ter pelo menos 8 caracteres.');
+      const { error } = await sb.auth.updateUser({ password:senha });
+      if(error) return setErro('#erroSenha', msgErro(error));
+      e.target.reset(); setErro('#erroSenha', ''); toast('Senha alterada.');
+    }
+  }catch(err){ toast(msgErro(err)); }
+});
+
+/* ---------- início ---------- */
+async function entrar(user){
+  state.user = user;
+  const { data: perfil, error } = await sb.from('perfis').select('*').eq('id', user.id).single();
+  if(error){ toast(msgErro(error)); await sb.auth.signOut(); return; }
+  state.perfil = perfil;
+  try{ await carregarBase(); }catch(e){ toast(msgErro(e)); }
+  state.mes = hoje().slice(0, 7);
+  await irPara('resumo');
+}
+async function iniciar(){
+  if(typeof supabase === 'undefined'){
+    app.innerHTML = '<div class="login"><h1>Sem conexão</h1><p>Não foi possível carregar o sistema. Verifique a internet e recarregue a página.</p></div>'; return;
+  }
+  if(SUPABASE_URL.startsWith('COLE_AQUI')){
+    app.innerHTML = '<div class="login"><h1>Falta configurar</h1><p>Abra o arquivo index.html e preencha SUPABASE_URL e SUPABASE_ANON_KEY no início do script.</p></div>'; return;
+  }
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange(ev => { if(ev === 'SIGNED_OUT'){ state.user = null; state.perfil = null; renderLogin(); } });
+  const { data:{ session } } = await sb.auth.getSession();
+  if(session) await entrar(session.user); else renderLogin();
+}
+iniciar();
+})();
+</script>
+</body>
+</html>
