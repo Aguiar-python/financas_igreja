@@ -69,6 +69,14 @@ details pre{background:#fff;border:1px solid var(--line);border-radius:8px;paddi
 .login input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
 .login .btn{width:100%;margin-top:18px;padding:12px}
 .login .erro{color:var(--out);font-weight:700;margin-top:10px;min-height:1.2em}
+dialog{border:0;border-radius:12px;padding:22px;max-width:520px;width:94vw;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{margin:0 0 14px;font-size:1.2rem}
+dialog select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;margin:6px 0 14px}
+dialog ul{margin:6px 0 10px;padding-left:20px}
+dialog .acoes{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+dialog .erro{color:var(--out);font-weight:700}
+.tag.app{background:#E3EEEC;color:var(--primary)}
 .usuario{font-size:.9rem;opacity:.9}
 .usuario button{background:none;border:1px solid #fff8;color:#fff;border-radius:6px;padding:3px 10px;margin-left:8px;cursor:pointer}
 </style>
@@ -117,7 +125,8 @@ details pre{background:#fff;border:1px solid var(--line);border-radius:8px;paddi
       </div>
       <input class="busca" id="busca" type="search" placeholder="Buscar nome, valor, histórico…">
       <span class="espaco"></span>
-      <button class="btn" id="exportar">Baixar Excel (.xlsx)</button>
+      <button class="btn sec" id="exportar">Baixar Excel (.xlsx)</button>
+      <button class="btn" id="btnSalvarApp" hidden>Salvar no app</button>
     </div>
 
     <div class="tabela">
@@ -141,6 +150,18 @@ details pre{background:#fff;border:1px solid var(--line);border-radius:8px;paddi
   </section>
 </main>
 <div class="toast" id="toast" hidden></div>
+
+<dialog id="dlgSalvar" aria-labelledby="dlgSalvarTit">
+  <h2 id="dlgSalvarTit">Salvar lançamentos no app</h2>
+  <label for="selConta"><b>Conta bancária</b></label>
+  <select id="selConta"></select>
+  <div id="salvarResumo"></div>
+  <div class="erro" id="erroSalvar" role="alert"></div>
+  <div class="acoes">
+    <button class="btn sec" type="button" id="btnCancelarSalvar">Cancelar</button>
+    <button class="btn" type="button" id="btnConfirmarSalvar">Salvar</button>
+  </div>
+</dialog>
 
 <script src="regras-ofx.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
@@ -265,7 +286,7 @@ function render() {
       <td class="data">${esc(fmtDoc(l.doc))}${l.mei ? ' <span class="origem">(MEI)</span>' : ''}</td>
       <td class="num ${l.tipo === 'Despesa' ? 'out' : 'in'}">${l.tipo === 'Despesa' ? '−' : ''}${l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
       <td><select data-k="categoria" aria-label="Categoria">${opcoes(l.tipo, l.categoria)}</select>
-          <div class="origem">${l.origem ? 'identificação ' + l.origem : 'não identificado'}</div></td>
+          <div class="origem">${l.origem ? 'identificação ' + l.origem : 'não identificado'}${appDB.importados.has(fitidDe(l)) ? ' · <span class="tag app">✔ no app</span>' : ''}</div></td>
       <td><input data-k="obs" value="${esc(l.obs)}" placeholder="opcional" aria-label="Observação"></td>
       <td class="hist">${esc(l.historico)}</td>
     </tr>`).join('') || '<tr><td colspan="8" class="mudo">Nenhum lançamento neste filtro.</td></tr>';
@@ -348,6 +369,7 @@ async function abrir(arq) {
   drop.classList.add('compacto');
   drop.querySelector('strong').textContent = `Arquivo: ${arq.name} — clique ou arraste outro .ofx para trocar`;
   identificarTudo(); render();
+  if (sb && appDB.perfil) { try { await carregarImportados(); render(); } catch (err) { avisar(msgErro(err)); } }
 }
 $('#arquivo').addEventListener('change', e => abrir(e.target.files[0]));
 const drop = $('#drop');
@@ -450,7 +472,138 @@ async function liberar(user) {
   u.innerHTML = `${esc(perfil.nome || user.email)} <button type="button" id="sair">Sair</button>`;
   u.hidden = false;
   $('#sair').onclick = () => sb.auth.signOut();
+  appDB.perfil = perfil;
+  try { await carregarApp(); } catch (err) { avisar('Não consegui carregar as contas e categorias do app: ' + msgErro(err)); }
 }
+
+/* ---------- gravar no app (tabela lancamentos do Supabase) ---------- */
+const appDB = { perfil: null, contas: [], categorias: [], fechados: new Set(), importados: new Set() };
+const TIPO_APP = { 'Contribuição': 'entrada', 'Despesa': 'saida' };
+const MARCA = /\[OFX ([^\]]+)\]/;
+const fitidDe = l => l.id.split('|')[0] === 'L' ? l.id : l.id.split('|')[0];
+const podeGravar = () => ['tesoureiro', 'secretaria'].includes(appDB.perfil?.papel);
+const ehTesoureiroApp = () => appDB.perfil?.papel === 'tesoureiro';
+function avisar(txt) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(txt)}</span><button class="nao">OK</button>`;
+  t.hidden = false; t.querySelector('.nao').onclick = () => t.hidden = true;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 15000);
+}
+async function carregarApp() {
+  const [c, k, f] = await Promise.all([
+    sb.from('contas').select('*').order('nome'),
+    sb.from('categorias').select('*').order('nome'),
+    sb.from('fechamentos').select('mes'),
+  ]);
+  for (const r of [c, k, f]) if (r.error) throw r.error;
+  appDB.contas = c.data; appDB.categorias = k.data;
+  appDB.fechados = new Set(f.data.map(x => String(x.mes).slice(0, 7)));
+  // categorias que já existem no app entram na lista de escolha do leitor
+  for (const cat of appDB.categorias.filter(x => x.ativa)) {
+    const tipo = cat.tipo === 'entrada' ? 'Contribuição' : 'Despesa';
+    const lista = window.CATEGORIAS[tipo];
+    if (!lista.some(n => norm(n) === norm(cat.nome))) lista.push(cat.nome);
+  }
+  $('#btnSalvarApp').hidden = !podeGravar();
+  if (st.linhas.length) { await carregarImportados(); render(); }
+}
+async function carregarImportados() {
+  appDB.importados = new Set();
+  if (!st.linhas.length) return;
+  const datas = st.linhas.map(l => l.data).sort();
+  const { data, error } = await sb.from('lancamentos').select('descricao')
+    .gte('data', datas[0]).lte('data', datas[datas.length - 1]).like('descricao', '%[OFX %');
+  if (error) throw error;
+  for (const r of data) { const m = (r.descricao || '').match(MARCA); if (m) appDB.importados.add(m[1]); }
+}
+function categoriaDoApp(l) {
+  const tipo = TIPO_APP[l.tipo];
+  return appDB.categorias.find(c => c.tipo === tipo && norm(c.nome) === norm(l.categoria));
+}
+function planoGravacao(contaId) {
+  const p = { gravar: [], semCategoria: 0, jaNoApp: 0, mesFechado: 0, catsNovas: new Map() };
+  for (const l of st.linhas) {
+    if (appDB.importados.has(fitidDe(l))) { p.jaNoApp++; continue; }
+    if (!l.categoria) { p.semCategoria++; continue; }
+    if (appDB.fechados.has(l.data.slice(0, 7))) { p.mesFechado++; continue; }
+    if (!categoriaDoApp(l)) p.catsNovas.set(TIPO_APP[l.tipo] + '|' + norm(l.categoria), { nome: l.categoria, tipo: TIPO_APP[l.tipo] });
+    p.gravar.push(l);
+  }
+  return p;
+}
+function descricaoApp(l) {
+  const partes = [l.nome || l.historico];
+  if (l.obs) partes.push(l.obs);
+  return `${partes.join(' — ')} [OFX ${fitidDe(l)}]`.slice(0, 500);
+}
+function contaPadrao() {
+  const ativas = appDB.contas.filter(c => c.ativa);
+  return (ativas.find(c => /sicredi/i.test(c.nome)) || ativas[0] || appDB.contas[0])?.id || '';
+}
+async function abrirSalvar() {
+  $('#erroSalvar').textContent = '';
+  if (!appDB.contas.length) { avisar('Cadastre uma conta bancária no app (Ajustes) antes de salvar.'); return; }
+  try { await carregarImportados(); } catch (err) { avisar(msgErro(err)); return; }
+  render();
+  const sel = $('#selConta');
+  const atual = sel.value;
+  sel.innerHTML = appDB.contas.filter(c => c.ativa || c.id === atual).map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join('');
+  sel.value = atual && appDB.contas.some(c => c.id === atual) ? atual : contaPadrao();
+  atualizarResumoSalvar();
+  $('#dlgSalvar').showModal();
+}
+function atualizarResumoSalvar() {
+  const p = planoGravacao($('#selConta').value);
+  const tot = t => p.gravar.filter(l => l.tipo === t).reduce((s, l) => s + l.valor, 0);
+  let h = `<p><b>${p.gravar.length}</b> lançamento(s) serão gravados: ${money(tot('Contribuição'))} em contribuições e ${money(tot('Despesa'))} em despesas.</p><ul>`;
+  if (p.jaNoApp) h += `<li>${p.jaNoApp} já estão no app (não serão repetidos).</li>`;
+  if (p.semCategoria) h += `<li>${p.semCategoria} sem categoria ficarão de fora — preencha e salve de novo depois.</li>`;
+  if (p.mesFechado) h += `<li>${p.mesFechado} são de mês fechado no app e ficarão de fora.</li>`;
+  h += '</ul>';
+  if (p.catsNovas.size) {
+    h += `<p>Estas categorias ainda não existem no app e serão <b>criadas</b>:</p><ul>${[...p.catsNovas.values()].map(c => `<li>${esc(c.nome)} (${c.tipo === 'entrada' ? 'entrada' : 'saída'})</li>`).join('')}</ul>`;
+    if (!ehTesoureiroApp()) h += '<p class="erro">Só o tesoureiro pode criar categorias. Escolha categorias que já existem no app ou peça ao tesoureiro.</p>';
+  }
+  $('#salvarResumo').innerHTML = h;
+  $('#btnConfirmarSalvar').disabled = !p.gravar.length || (p.catsNovas.size > 0 && !ehTesoureiroApp());
+}
+async function confirmarSalvar() {
+  const btn = $('#btnConfirmarSalvar'); btn.disabled = true; $('#erroSalvar').textContent = '';
+  const contaId = $('#selConta').value;
+  try {
+    const p = planoGravacao(contaId);
+    // 1) cria categorias que faltam
+    if (p.catsNovas.size) {
+      const { data, error } = await sb.from('categorias').insert([...p.catsNovas.values()].map(c => ({ ...c, ativa: true }))).select();
+      if (error) throw error;
+      appDB.categorias.push(...data);
+    }
+    // 2) grava os lançamentos em lotes
+    const regs = p.gravar.map(l => ({
+      tipo: TIPO_APP[l.tipo], valor: +l.valor.toFixed(2), data: l.data,
+      categoria_id: categoriaDoApp(l).id, conta_id: contaId, descricao: descricaoApp(l),
+    }));
+    let gravados = 0;
+    for (let i = 0; i < regs.length; i += 200) {
+      const { data, error } = await sb.from('lancamentos').insert(regs.slice(i, i + 200)).select('id');
+      if (error) throw error;
+      gravados += data.length;
+      $('#erroSalvar').textContent = '';
+      $('#salvarResumo').innerHTML = `<p>Gravando… ${gravados} de ${regs.length}</p>`;
+    }
+    await carregarImportados();
+    $('#dlgSalvar').close();
+    render();
+    avisar(`${gravados} lançamento(s) gravados no app. Veja em Lançamentos.`);
+  } catch (err) {
+    $('#erroSalvar').textContent = 'Não foi possível gravar: ' + msgErro(err) + ' Nada foi duplicado; tente de novo.';
+    try { await carregarImportados(); render(); atualizarResumoSalvar(); } catch {}
+  } finally { btn.disabled = false; }
+}
+$('#btnSalvarApp').onclick = abrirSalvar;
+$('#btnCancelarSalvar').onclick = () => $('#dlgSalvar').close();
+$('#btnConfirmarSalvar').onclick = confirmarSalvar;
+$('#selConta').onchange = atualizarResumoSalvar;
 $('#formLogin').addEventListener('submit', async e => {
   e.preventDefault();
   const btn = e.target.querySelector('button'); btn.disabled = true; $('#erroLogin').textContent = '';

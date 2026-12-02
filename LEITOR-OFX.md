@@ -7,6 +7,8 @@ Página `ofx.html`: lê o arquivo `.ofx` do banco e separa, linha a linha, **con
 - Ao escolher, ele pergunta se deve **lembrar** a categoria para aquela pessoa ou empresa nos próximos meses.
 - O botão **Baixar Excel** gera a planilha com 3 abas: *Lançamentos*, *Resumo* (com fórmulas, que se atualizam se você preencher as categorias no próprio Excel) e *Categorias*.
 
+**Salvar no app:** o botão *Salvar no app* grava na tabela de lançamentos do controle financeiro as linhas que têm categoria (somente tesoureiro e secretaria). Antes de gravar, mostra o resumo e as categorias que serão criadas, o que só o tesoureiro pode fazer. Cada lançamento leva na descrição o código do banco, por exemplo `[OFX 23962822464]`. Por isso, salvar o mesmo extrato de novo não duplica nada: grava só o que ainda faltava. Linhas sem categoria e meses fechados ficam de fora.
+
 **Acesso:** a página pede o mesmo e-mail e senha do controle financeiro (Supabase). Quem já está logado no app entra direto; só entra quem tem perfil cadastrado.
 
 **Supabase sempre ativo:** o robô `.github/workflows/manter-supabase-ativo.yml` consulta o banco a cada 3 dias para o plano gratuito não pausar o projeto. Se ele falhar, o GitHub manda e-mail. Obs.: o GitHub desliga robôs agendados de repositórios sem nenhum commit por 60 dias; se isso acontecer, reative em *Actions*.
