@@ -1,0 +1,27 @@
+# Leitor de extrato OFX (Sicredi)
+
+Página `ofx.html`: lê o arquivo `.ofx` do banco e separa, linha a linha, **contribuições** e **despesas**.
+
+- O que o programa reconhece já vem com a categoria preenchida (dízimos e ofertas, cartão Stone, repasse aos pastores, água, luz, internet, impostos, tarifas…).
+- O que ele não reconhece fica **em branco, destacado em amarelo**, para você escolher a categoria.
+- Ao escolher, ele pergunta se deve **lembrar** a categoria para aquela pessoa ou empresa nos próximos meses.
+- O botão **Baixar Excel** gera a planilha com 3 abas: *Lançamentos*, *Resumo* (com fórmulas, que se atualizam se você preencher as categorias no próprio Excel) e *Categorias*.
+
+**Privacidade:** o extrato é lido só no navegador e não é enviado para nenhum servidor. Não suba arquivos `.ofx` nem `.xlsx` para este repositório: ele é público. O `.gitignore` já bloqueia esses arquivos.
+
+## Como usar online (GitHub Pages)
+
+1. No GitHub, abra **Settings → Pages**.
+2. Em *Source*, escolha **Deploy from a branch**, branch `main` e pasta `/ (root)`, e salve.
+3. Depois de 1 ou 2 minutos, a página fica em:
+   `https://aguiar-python.github.io/financas_igreja/ofx.html`
+
+## Como ensinar novas regras
+
+Edite `regras-ofx.js` direto no GitHub (ícone de lápis). Cada regra diz qual trecho do histórico do banco procurar e qual categoria usar. Exemplo:
+
+```js
+{ tipo: 'Despesa', contem: ['ZELA EMPREENDIMENTOS'], categoria: 'Aluguel e imóvel' },
+```
+
+As regras que você salva pela tela (botão "lembrar") ficam guardadas só naquele navegador. No fim da página, em *Regras que você salvou*, aparece o texto pronto para copiar e colar no `regras-ofx.js`, para que passem a valer em qualquer computador.
