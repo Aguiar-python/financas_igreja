@@ -63,14 +63,35 @@ tr.pendente td select{border-color:#D9A400}
 .aviso{font-size:.85rem;margin-top:10px}
 details{margin-top:24px}
 details pre{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:.8rem}
+.login{max-width:380px;margin:48px auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px}
+.login h2{margin:0 0 4px;font-size:1.3rem}
+.login label{display:block;font-weight:700;margin:14px 0 4px}
+.login input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+.login .btn{width:100%;margin-top:18px;padding:12px}
+.login .erro{color:var(--out);font-weight:700;margin-top:10px;min-height:1.2em}
+.usuario{font-size:.9rem;opacity:.9}
+.usuario button{background:none;border:1px solid #fff8;color:#fff;border-radius:6px;padding:3px 10px;margin-left:8px;cursor:pointer}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 </head>
 <body>
 <header>
   <h1>Leitor de extrato OFX — contribuições e despesas</h1>
+  <span class="usuario" id="usuario" hidden></span>
   <a href="./">← voltar ao app</a>
 </header>
-<main>
+<section class="login" id="telaLogin" hidden>
+  <h2>Igreja Batista Shalon</h2>
+  <p class="mudo">Entre com o mesmo e-mail e senha do controle financeiro.</p>
+  <form id="formLogin">
+    <label for="lgEmail">E-mail</label><input id="lgEmail" type="email" autocomplete="username" required>
+    <label for="lgSenha">Senha</label><input id="lgSenha" type="password" autocomplete="current-password" required>
+    <div class="erro" id="erroLogin" role="alert"></div>
+    <button class="btn" type="submit">Entrar</button>
+  </form>
+</section>
+<p class="login mudo" id="carregando">Verificando acesso…</p>
+<main id="conteudo" hidden>
   <label class="drop" id="drop">
     <strong>Clique aqui ou arraste o arquivo .ofx do Sicredi</strong>
     <span class="mudo">O arquivo é lido só no seu navegador — nada é enviado para a internet.</span>
@@ -399,6 +420,61 @@ function exportar() {
   XL.writeFile(wb, nome);
 }
 $('#exportar').onclick = exportar;
+
+/* ---------- login (mesmo Supabase e mesmos usuários do app principal) ---------- */
+const SUPABASE_URL = 'https://shpiigcwtnfzokhumfaf.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNocGlpZ2N3dG5mem9raHVtZmFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE4NDYzMjksImV4cCI6MjEwNzQyMjMyOX0.TbRQmbdxs1lyrnivf75MJiH2RqusGXZn-jcIUPOFypg';
+let sb = null;
+function msgErro(e) {
+  const m = String(e?.message || e || '');
+  if (/Invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+  if (/Email not confirmed/i.test(m)) return 'E-mail ainda não confirmado.';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'Sem conexão com o servidor. Tente novamente.';
+  return m || 'Erro inesperado.';
+}
+function mostrarLogin() {
+  $('#carregando').hidden = true; $('#conteudo').hidden = true; $('#usuario').hidden = true;
+  $('#telaLogin').hidden = false; $('#lgEmail').focus();
+}
+async function liberar(user) {
+  // só entra quem tem perfil cadastrado no app (mesma regra do controle financeiro)
+  const { data: perfil, error } = await sb.from('perfis').select('*').eq('id', user.id).single();
+  if (error || !perfil) {
+    await sb.auth.signOut();
+    mostrarLogin();
+    $('#erroLogin').textContent = 'Seu usuário não tem acesso. Peça ao tesoureiro para cadastrar você.';
+    return;
+  }
+  $('#carregando').hidden = true; $('#telaLogin').hidden = true; $('#conteudo').hidden = false;
+  const u = $('#usuario');
+  u.innerHTML = `${esc(perfil.nome || user.email)} <button type="button" id="sair">Sair</button>`;
+  u.hidden = false;
+  $('#sair').onclick = () => sb.auth.signOut();
+}
+$('#formLogin').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button'); btn.disabled = true; $('#erroLogin').textContent = '';
+  try {
+    const { data, error } = await sb.auth.signInWithPassword({ email: $('#lgEmail').value.trim(), password: $('#lgSenha').value });
+    if (error) { $('#erroLogin').textContent = msgErro(error); return; }
+    $('#lgSenha').value = '';
+    await liberar(data.user);
+  } catch (err) { $('#erroLogin').textContent = msgErro(err); }
+  finally { btn.disabled = false; }
+});
+(async function iniciarLogin() {
+  if (typeof supabase === 'undefined') {
+    $('#carregando').textContent = 'Não foi possível carregar o sistema. Verifique a internet e recarregue a página.'; return;
+  }
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange(ev => {
+    if (ev === 'SIGNED_OUT') { st.linhas = []; $('#linhas').innerHTML = ''; $('#painel').hidden = true; mostrarLogin(); }
+  });
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) await liberar(session.user); else mostrarLogin();
+  } catch (err) { mostrarLogin(); $('#erroLogin').textContent = msgErro(err); }
+})();
 </script>
 </body>
 </html>
