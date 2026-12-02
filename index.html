@@ -503,6 +503,10 @@ function vAjustes(){
       <p class="mudo">Mês fechado não aceita inclusão, alteração nem exclusão de lançamentos.</p>
       <ul class="lista">${meses.map(ym => `<li><div class="linha-acao"><span><b>${esc(cap(rotuloMes(ym)))}</b><br><span class="mudo">${mesFechado(ym) ? 'Fechado' : 'Aberto'}</span></span>
         <button data-act="${mesFechado(ym) ? 'reabrir-mes' : 'fechar-mes'}" data-ym="${ym}">${mesFechado(ym) ? 'Reabrir mês' : 'Fechar mês'}</button></div></li>`).join('')}</ul>
+    </section>
+    <section class="bloco"><h2>Zerar dados</h2>
+      <p class="mudo">Apaga <b>todos os lançamentos e todas as categorias</b> e reabre os meses fechados, para recomeçar importando o extrato pela tela Extrato OFX. As contas bancárias e as pessoas com acesso continuam. Antes de apagar, o sistema baixa um backup (planilha) com tudo o que existe hoje.</p>
+      <div class="acoes"><button data-act="zerar-dados" style="color:#A9402D;border-color:#A9402D">Zerar lançamentos e categorias…</button></div>
     </section>`;
   }
   const verbo = { 'inclusão':'incluiu', 'alteração':'alterou', 'exclusão':'excluiu' };
@@ -668,8 +672,63 @@ const acoes = {
     if(error) throw error;
     await carregarBase(); render(); toast('Mês reaberto.');
   },
+  'zerar-dados': () => zerarDados(),
   sair: async () => { await sb.auth.signOut(); }
 };
+
+/* ---------- zerar dados (tesoureiro) ---------- */
+function baixarBackup(cats, lancs){
+  const q = v => { const s = v == null ? '' : String(v); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const num = v => Number(v).toFixed(2).replace('.', ',');
+  const linhas = ['CATEGORIAS', ['id','nome','tipo','ativa'].join(';')];
+  cats.forEach(c => linhas.push([c.id, c.nome, c.tipo, c.ativa ? 'sim' : 'não'].map(q).join(';')));
+  linhas.push('', 'LANÇAMENTOS', ['id','data','tipo','valor','categoria','conta','descrição'].join(';'));
+  lancs.forEach(l => linhas.push([l.id, l.data, l.tipo, num(l.valor),
+    cats.find(c => c.id === l.categoria_id)?.nome ?? l.categoria_id, nomeConta(l.conta_id), l.descricao].map(q).join(';')));
+  const blob = new Blob(['﻿' + linhas.join('\r\n')], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `backup-financas-${hoje()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function zerarDados(){
+  if(!ehTesoureiro()) return toast('Só o tesoureiro pode zerar os dados.');
+  const lancs = await buscarTudo(() => sb.from('lancamentos').select('*').order('data').order('id'));
+  const { data:cats, error:eCat } = await sb.from('categorias').select('*').order('nome');
+  if(eCat) throw eCat;
+  if(!confirm(`Isto vai APAGAR ${lancs.length} lançamento(s) e ${cats.length} categoria(s) e reabrir todos os meses fechados.\n\nPrimeiro será baixado um backup (planilha). Continuar?`)) return;
+  baixarBackup(cats, lancs);
+  const txt = prompt('O backup foi baixado. Confira se o arquivo chegou na pasta Downloads.\n\nPara confirmar a exclusão definitiva, digite ZERAR:');
+  if((txt || '').trim().toUpperCase() !== 'ZERAR') return toast('Nada foi apagado.');
+  toast('Apagando…');
+  // 1) reabre todos os meses (mês fechado bloqueia exclusão)
+  const f = await sb.from('fechamentos').delete().not('mes', 'is', null);
+  if(f.error) throw f.error;
+  // 2) apaga os lançamentos em lotes
+  let apagados = 0;
+  for(let i = 0; i < lancs.length; i += 200){
+    const ids = lancs.slice(i, i + 200).map(l => l.id);
+    const { data, error } = await sb.from('lancamentos').delete().in('id', ids).select('id');
+    if(error) throw error;
+    apagados += data.length;
+  }
+  // 3) apaga as categorias (as que não puderem ser apagadas ficam "fora de uso")
+  let catApagadas = 0, catDesativadas = 0;
+  if(cats.length){
+    const { data, error } = await sb.from('categorias').delete().in('id', cats.map(c => c.id)).select('id');
+    if(!error) catApagadas = data.length;
+    const sobrou = cats.filter(c => !(data || []).some(d => d.id === c.id)).map(c => c.id);
+    if(sobrou.length){
+      const r = await sb.from('categorias').update({ ativa:false }).in('id', sobrou).select('id');
+      catDesativadas = r.data?.length || 0;
+    }
+  }
+  await carregarBase();
+  state.mes = hoje().slice(0, 7);
+  render();
+  const falta = lancs.length - apagados;
+  alert(`Pronto.\n\n• ${apagados} lançamento(s) apagados${falta ? ` (${falta} não puderam ser apagados — verifique as permissões)` : ''}\n• ${catApagadas} categoria(s) apagadas${catDesativadas ? `\n• ${catDesativadas} categoria(s) não puderam ser apagadas e ficaram "fora de uso"` : ''}\n• meses reabertos\n\nAgora importe o extrato pela tela Extrato OFX: as categorias serão criadas por ela.`);
+}
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if(!el) return;
   try{ await acoes[el.dataset.act]?.(el); }catch(err){ toast(msgErro(err)); }
