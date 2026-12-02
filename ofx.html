@@ -518,7 +518,8 @@ async function carregarImportados() {
 }
 function categoriaDoApp(l) {
   const tipo = TIPO_APP[l.tipo];
-  return appDB.categorias.find(c => c.tipo === tipo && norm(c.nome) === norm(l.categoria));
+  const iguais = appDB.categorias.filter(c => c.tipo === tipo && norm(c.nome) === norm(l.categoria));
+  return iguais.find(c => c.ativa) || iguais[0];
 }
 function planoGravacao(contaId) {
   const p = { gravar: [], semCategoria: 0, jaNoApp: 0, mesFechado: 0, catsNovas: new Map() };
@@ -577,6 +578,13 @@ async function confirmarSalvar() {
       const { data, error } = await sb.from('categorias').insert([...p.catsNovas.values()].map(c => ({ ...c, ativa: true }))).select();
       if (error) throw error;
       appDB.categorias.push(...data);
+    }
+    // 1b) reativa categorias "fora de uso" que voltaram a ser usadas
+    const inativas = [...new Set(p.gravar.map(l => categoriaDoApp(l)).filter(c => c && !c.ativa).map(c => c.id))];
+    if (inativas.length && ehTesoureiroApp()) {
+      const { error } = await sb.from('categorias').update({ ativa: true }).in('id', inativas);
+      if (error) throw error;
+      appDB.categorias.forEach(c => { if (inativas.includes(c.id)) c.ativa = true; });
     }
     // 2) grava os lançamentos em lotes
     const regs = p.gravar.map(l => ({
