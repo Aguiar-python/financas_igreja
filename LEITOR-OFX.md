@@ -7,6 +7,10 @@ Página `ofx.html`: lê o arquivo `.ofx` do banco e separa, linha a linha, **con
 - Ao escolher, ele pergunta se deve **lembrar** a categoria para aquela pessoa ou empresa nos próximos meses.
 - O botão **Baixar Excel** gera a planilha com 3 abas: *Lançamentos*, *Resumo* (com fórmulas, que se atualizam se você preencher as categorias no próprio Excel) e *Categorias*.
 
+**Acesso:** a página pede o mesmo e-mail e senha do controle financeiro (Supabase). Quem já está logado no app entra direto; só entra quem tem perfil cadastrado.
+
+**Supabase sempre ativo:** o robô `.github/workflows/manter-supabase-ativo.yml` consulta o banco a cada 3 dias para o plano gratuito não pausar o projeto. Se ele falhar, o GitHub manda e-mail. Obs.: o GitHub desliga robôs agendados de repositórios sem nenhum commit por 60 dias; se isso acontecer, reative em *Actions*.
+
 **Privacidade:** o extrato é lido só no navegador e não é enviado para nenhum servidor. Não suba arquivos `.ofx` nem `.xlsx` para este repositório: ele é público. O `.gitignore` já bloqueia esses arquivos.
 
 ## Como usar online (GitHub Pages)
