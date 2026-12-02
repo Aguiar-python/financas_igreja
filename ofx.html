@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0E5A57">
+<title>Extrato OFX · Finanças da igreja</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230E5A57'/%3E%3Ctext x='32' y='41' font-family='Arial' font-size='26' font-weight='700' fill='white' text-anchor='middle'%3ER%24%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#F2F4F3; --surface:#FFFFFF; --ink:#17282B; --muted:#58686B; --line:#D3DBD9;
+  --primary:#0E5A57; --in:#1F7A4D; --out:#A9402D; --in-bg:#E4F1E9; --out-bg:#F6E5E0;
+  --foco:#E0A526; --pend:#FFF4D6; --pend-ink:#7A5600;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+header{background:var(--primary);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{font-size:1.25rem;margin:0;flex:1}
+header a{color:#fff;opacity:.9}
+main{max-width:1400px;margin:0 auto;padding:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.drop.compacto{padding:12px 20px}
+.drop.compacto strong{font-size:1rem;margin:0}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;background:var(--surface);padding:36px 20px;text-align:center;cursor:pointer}
+.drop.over{border-color:var(--primary);background:#E8F1F0}
+.drop strong{display:block;font-size:1.15rem;margin-bottom:6px}
+.mudo{color:var(--muted)}
+.btn{background:var(--primary);color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;font-weight:600}
+.btn.sec{background:var(--surface);color:var(--primary);border:1px solid var(--primary)}
+.btn:disabled{opacity:.5;cursor:default}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:16px 0}
+.resumo .card span{display:block;font-size:.85rem;color:var(--muted)}
+.resumo .card b{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.in{color:var(--in)} .out{color:var(--out)} .pend-t{color:var(--pend-ink)}
+.barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.filtros{display:flex;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.filtros button{background:var(--surface);border:0;padding:8px 14px;cursor:pointer;border-right:1px solid var(--line)}
+.filtros button:last-child{border-right:0}
+.filtros button[aria-pressed="true"]{background:var(--primary);color:#fff}
+.busca{padding:8px 12px;border:1px solid var(--line);border-radius:8px;min-width:220px}
+.espaco{flex:1}
+.tabela{overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{position:sticky;top:0;background:#E9EEED;font-weight:700;white-space:nowrap;z-index:1}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.data{white-space:nowrap}
+td.hist{color:var(--muted);font-size:.8rem;max-width:280px}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.78rem;font-weight:700;white-space:nowrap}
+.tag.c{background:var(--in-bg);color:var(--in)}
+.tag.d{background:var(--out-bg);color:var(--out)}
+tr.pendente td{background:var(--pend)}
+td select,td input{width:100%;min-width:200px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:#fff}
+tr.pendente td select{border-color:#D9A400}
+.origem{font-size:.72rem;color:var(--muted);white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:94vw;z-index:10}
+.toast button{border:0;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:600}
+.toast .sim{background:var(--foco);color:#000}
+.toast .nao{background:transparent;color:#fff;border:1px solid #fff8}
+.aviso{font-size:.85rem;margin-top:10px}
+details{margin-top:24px}
+details pre{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;font-size:.8rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>Leitor de extrato OFX — contribuições e despesas</h1>
+  <a href="./">← voltar ao app</a>
+</header>
+<main>
+  <label class="drop" id="drop">
+    <strong>Clique aqui ou arraste o arquivo .ofx do Sicredi</strong>
+    <span class="mudo">O arquivo é lido só no seu navegador — nada é enviado para a internet.</span>
+    <input type="file" id="arquivo" accept=".ofx,.OFX" hidden>
+  </label>
+
+  <section id="painel" hidden>
+    <p class="mudo" id="info"></p>
+    <div class="resumo">
+      <div class="card"><span>Contribuições</span><b class="in" id="tEnt"></b></div>
+      <div class="card"><span>Despesas</span><b class="out" id="tSai"></b></div>
+      <div class="card"><span>Resultado do período</span><b id="tRes"></b></div>
+      <div class="card"><span>Saldo no banco (fim do extrato)</span><b id="tSaldo"></b></div>
+      <div class="card"><span>Linhas para você preencher</span><b class="pend-t" id="tPend"></b></div>
+    </div>
+
+    <div class="barra">
+      <div class="filtros" role="group" aria-label="Filtrar">
+        <button data-f="todos" aria-pressed="true">Todos</button>
+        <button data-f="Contribuição" aria-pressed="false">Contribuições</button>
+        <button data-f="Despesa" aria-pressed="false">Despesas</button>
+        <button data-f="pendentes" aria-pressed="false">A preencher</button>
+      </div>
+      <input class="busca" id="busca" type="search" placeholder="Buscar nome, valor, histórico…">
+      <span class="espaco"></span>
+      <button class="btn" id="exportar">Baixar Excel (.xlsx)</button>
+    </div>
+
+    <div class="tabela">
+      <table>
+        <thead><tr>
+          <th>Data</th><th>Tipo</th><th>Contribuinte / Favorecido</th><th>CPF/CNPJ</th>
+          <th style="text-align:right">Valor (R$)</th><th>Categoria</th><th>Observação</th><th>Histórico do banco</th>
+        </tr></thead>
+        <tbody id="linhas"></tbody>
+      </table>
+    </div>
+    <p class="aviso mudo">Linhas em amarelo não foram identificadas: escolha a categoria. Ao escolher, o programa pergunta se deve
+      <b>lembrar</b> essa categoria para a mesma pessoa/empresa nos próximos extratos. Tudo o que você preenche fica salvo neste navegador.</p>
+
+    <details>
+      <summary>Regras que você salvou neste navegador (<span id="nRegras">0</span>)</summary>
+      <p class="mudo">Para que valham em qualquer computador, copie o texto abaixo e cole no arquivo <code>regras-ofx.js</code> do GitHub (dentro de <code>window.REGRAS</code>).</p>
+      <pre id="regrasTxt"></pre>
+      <button class="btn sec" id="limparRegras">Apagar regras salvas neste navegador</button>
+    </details>
+  </section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="regras-ofx.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const LS_EDIT = 'ofx-edicoes', LS_REGRAS = 'ofx-regras-usuario';
+const st = { linhas: [], filtro: 'todos', busca: '', conta: '', periodo: '', saldo: null, saldoData: '' };
+
+const lerLS = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const gravarLS = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+let edicoes = lerLS(LS_EDIT, {});          // { idLinha: {categoria, obs} }
+let regrasUsuario = lerLS(LS_REGRAS, []);  // [{tipo, chave, nome, categoria}]
+
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const money = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const dataBR = iso => iso.split('-').reverse().join('/');
+const fmtDoc = d => d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+  : d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : d;
+
+/* ---------- leitura do OFX ---------- */
+function campo(bloco, tag) {
+  const m = bloco.match(new RegExp('<' + tag + '>([^<\\r\\n]*)', 'i'));
+  return m ? m[1].trim() : '';
+}
+function interpretarHistorico(memo) {
+  const limpo = memo.replace(/\s+/g, ' ').trim();
+  // "RECEBIMENTO PIX-PIX_CRED 03458221964 MARIA ..." / "LIQUIDACAO BOLETO- 34002229000187 EMPRESA"
+  const m = limpo.match(/^(.*?)\s(\d{11}|\d{14})\s+(.+)$/);
+  if (m) {
+    let nome = m[3].trim(), mei = false;
+    // MEI: o banco manda o CNPJ e o nome vem como "62472299 FULANA" ou "FULANA 09646783902"
+    if (m[2].length === 14 && /^\d{2}\.?\d{3}\.?\d{3}\s/.test(nome)) { nome = nome.replace(/^\d{2}\.?\d{3}\.?\d{3}\s+/, ''); mei = true; }
+    if (m[2].length === 14 && /\s\d{11}$/.test(nome)) { nome = nome.replace(/\s+\d{11}$/, ''); mei = true; }
+    return { operacao: m[1].replace(/[-\s]+$/, ''), doc: m[2], nome, mei };
+  }
+  if (/STONE/i.test(limpo)) return { operacao: 'Cartão', doc: '', nome: 'Stone (maquininha de cartão)' };
+  if (/CESTA DE RELACIONAMENTO|TARIFA/i.test(limpo)) return { operacao: 'Tarifa', doc: '', nome: 'Sicredi (tarifa)' };
+  return { operacao: limpo, doc: '', nome: '' };
+}
+function lerOFX(texto) {
+  const linhas = [];
+  const blocos = texto.match(/<STMTTRN>[\s\S]*?<\/STMTTRN>/gi) || [];
+  blocos.forEach((b, i) => {
+    const valor = parseFloat(campo(b, 'TRNAMT').replace(',', '.'));
+    const d = campo(b, 'DTPOSTED');
+    const memo = campo(b, 'MEMO') || campo(b, 'NAME');
+    const h = interpretarHistorico(memo);
+    const fitid = campo(b, 'FITID');
+    linhas.push({
+      id: (fitid || 'L') + '|' + d.slice(0, 8) + '|' + valor + (fitid ? '' : '|' + i),
+      data: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`,
+      tipo: valor >= 0 ? 'Contribuição' : 'Despesa',
+      valor: Math.abs(valor),
+      nome: h.nome, doc: h.doc, docTipo: h.doc.length === 11 || h.mei ? 'CPF' : h.doc.length === 14 ? 'CNPJ' : '', mei: !!h.mei,
+      historico: memo.replace(/\s+/g, ' ').trim(),
+      categoria: '', origem: '', obs: '',
+    });
+  });
+  const ini = campo(texto, 'DTSTART'), fim = campo(texto, 'DTEND');
+  const fmt = d => d ? `${d.slice(6, 8)}/${d.slice(4, 6)}/${d.slice(0, 4)}` : '?';
+  st.periodo = `${fmt(ini)} a ${fmt(fim)}`;
+  st.conta = campo(texto, 'ACCTID');
+  const bal = texto.match(/<LEDGERBAL>[\s\S]*?(<\/LEDGERBAL>|$)/i);
+  st.saldo = bal ? parseFloat(campo(bal[0], 'BALAMT')) : null;
+  st.saldoData = bal ? fmt(campo(bal[0], 'DTASOF')) : '';
+  linhas.sort((a, b) => a.data.localeCompare(b.data));
+  return linhas;
+}
+
+/* ---------- identificação ---------- */
+const chaveDe = l => l.doc || norm(l.nome);
+function identificar(l) {
+  const e = edicoes[l.id];
+  l.obs = e?.obs || '';
+  if (e && e.categoria !== undefined && e.categoria !== null) { l.categoria = e.categoria; l.origem = e.categoria ? 'manual' : ''; return; }
+  const k = chaveDe(l);
+  const ru = k && regrasUsuario.find(r => r.tipo === l.tipo && r.chave === k);
+  if (ru) { l.categoria = ru.categoria; l.origem = 'lembrada'; return; }
+  const h = norm(l.historico + ' ' + l.nome);
+  for (const r of (window.REGRAS || [])) {
+    if (r.tipo !== l.tipo) continue;
+    if (r.documento && r.documento !== l.docTipo) continue;
+    if ((r.contem || []).some(t => h.includes(norm(t)))) { l.categoria = r.categoria; l.origem = 'automática'; return; }
+  }
+  l.categoria = ''; l.origem = '';
+}
+const identificarTudo = () => st.linhas.forEach(identificar);
+
+/* ---------- tela ---------- */
+function opcoes(tipo, atual) {
+  const lista = [...(window.CATEGORIAS?.[tipo] || [])];
+  if (atual && !lista.includes(atual)) lista.push(atual);
+  return '<option value="">— preencher —</option>' +
+    lista.map(c => `<option${c === atual ? ' selected' : ''}>${esc(c)}</option>`).join('') +
+    '<option value="__nova">+ nova categoria…</option>';
+}
+function visiveis() {
+  const b = norm(st.busca);
+  return st.linhas.filter(l =>
+    (st.filtro === 'todos' || (st.filtro === 'pendentes' ? !l.categoria : l.tipo === st.filtro)) &&
+    (!b || norm([l.nome, l.doc, l.historico, l.categoria, l.obs, l.valor.toFixed(2).replace('.', ',')].join(' ')).includes(b)));
+}
+function render() {
+  $('#painel').hidden = false;
+  const ent = st.linhas.filter(l => l.tipo === 'Contribuição').reduce((s, l) => s + l.valor, 0);
+  const sai = st.linhas.filter(l => l.tipo === 'Despesa').reduce((s, l) => s + l.valor, 0);
+  const pend = st.linhas.filter(l => !l.categoria).length;
+  $('#info').textContent = `Conta ${st.conta} · período ${st.periodo} · ${st.linhas.length} lançamentos`;
+  $('#tEnt').textContent = money(ent);
+  $('#tSai').textContent = money(sai);
+  $('#tRes').textContent = money(ent - sai);
+  $('#tRes').className = ent - sai >= 0 ? 'in' : 'out';
+  $('#tSaldo').textContent = st.saldo == null ? '—' : money(st.saldo);
+  $('#tPend').textContent = pend ? `${pend} de ${st.linhas.length}` : 'nenhuma ✔';
+  $('#linhas').innerHTML = visiveis().map(l => `
+    <tr data-id="${esc(l.id)}" class="${l.categoria ? '' : 'pendente'}">
+      <td class="data">${dataBR(l.data)}</td>
+      <td><span class="tag ${l.tipo === 'Despesa' ? 'd' : 'c'}">${l.tipo}</span></td>
+      <td>${esc(l.nome) || '<span class="mudo">—</span>'}</td>
+      <td class="data">${esc(fmtDoc(l.doc))}${l.mei ? ' <span class="origem">(MEI)</span>' : ''}</td>
+      <td class="num ${l.tipo === 'Despesa' ? 'out' : 'in'}">${l.tipo === 'Despesa' ? '−' : ''}${l.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+      <td><select data-k="categoria" aria-label="Categoria">${opcoes(l.tipo, l.categoria)}</select>
+          <div class="origem">${l.origem ? 'identificação ' + l.origem : 'não identificado'}</div></td>
+      <td><input data-k="obs" value="${esc(l.obs)}" placeholder="opcional" aria-label="Observação"></td>
+      <td class="hist">${esc(l.historico)}</td>
+    </tr>`).join('') || '<tr><td colspan="8" class="mudo">Nenhum lançamento neste filtro.</td></tr>';
+  $('#nRegras').textContent = regrasUsuario.length;
+  $('#regrasTxt').textContent = regrasUsuario.length
+    ? regrasUsuario.map(r => `  { tipo: '${r.tipo}', contem: [${JSON.stringify(r.chave)}], categoria: ${JSON.stringify(r.categoria)} }, // ${r.nome}`).join('\n')
+    : '(nenhuma ainda)';
+}
+
+function salvarEdicao(l) {
+  edicoes[l.id] = { categoria: l.categoria, obs: l.obs };
+  gravarLS(LS_EDIT, edicoes);
+}
+
+let toastTimer;
+function perguntarLembrar(l) {
+  const k = chaveDe(l);
+  if (!k || !l.categoria) return;
+  const iguais = st.linhas.filter(o => o !== l && o.tipo === l.tipo && chaveDe(o) === k && o.origem !== 'manual');
+  const t = $('#toast');
+  t.innerHTML = `<span>Lembrar <b>${esc(l.categoria)}</b> para <b>${esc(l.nome || k)}</b>${iguais.length ? ` (e aplicar em mais ${iguais.length} linha${iguais.length > 1 ? 's' : ''} deste extrato)` : ''}?</span>
+    <button class="sim">Lembrar</button><button class="nao">Só esta</button>`;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.hidden = true, 12000);
+  t.querySelector('.nao').onclick = () => t.hidden = true;
+  t.querySelector('.sim').onclick = () => {
+    regrasUsuario = regrasUsuario.filter(r => !(r.tipo === l.tipo && r.chave === k));
+    regrasUsuario.push({ tipo: l.tipo, chave: k, nome: l.nome, categoria: l.categoria });
+    gravarLS(LS_REGRAS, regrasUsuario);
+    iguais.forEach(o => { delete edicoes[o.id]?.categoria; });
+    gravarLS(LS_EDIT, edicoes);
+    identificarTudo(); render(); t.hidden = true;
+  };
+}
+
+$('#linhas').addEventListener('change', ev => {
+  const tr = ev.target.closest('tr'); if (!tr) return;
+  const l = st.linhas.find(x => x.id === tr.dataset.id); if (!l) return;
+  if (ev.target.dataset.k === 'categoria') {
+    let v = ev.target.value;
+    if (v === '__nova') {
+      v = (prompt('Nome da nova categoria:') || '').trim();
+      if (!v) { ev.target.value = l.categoria; return; }
+      const lista = window.CATEGORIAS[l.tipo];
+      if (!lista.includes(v)) lista.push(v);
+    }
+    l.categoria = v; l.origem = v ? 'manual' : '';
+    salvarEdicao(l); render(); perguntarLembrar(l);
+  }
+});
+$('#linhas').addEventListener('input', ev => {
+  if (ev.target.dataset.k !== 'obs') return;
+  const l = st.linhas.find(x => x.id === ev.target.closest('tr').dataset.id);
+  l.obs = ev.target.value;
+  edicoes[l.id] = { ...(edicoes[l.id] || { categoria: null }), obs: l.obs };
+  gravarLS(LS_EDIT, edicoes);
+});
+document.querySelectorAll('.filtros button').forEach(b => b.onclick = () => {
+  st.filtro = b.dataset.f;
+  document.querySelectorAll('.filtros button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render();
+});
+$('#busca').addEventListener('input', e => { st.busca = e.target.value; render(); });
+$('#limparRegras').onclick = () => {
+  if (!confirm('Apagar todas as regras salvas neste navegador?')) return;
+  regrasUsuario = []; gravarLS(LS_REGRAS, regrasUsuario); identificarTudo(); render();
+};
+
+/* ---------- abrir arquivo ---------- */
+async function abrir(arq) {
+  if (!arq) return;
+  const buf = await arq.arrayBuffer();
+  let texto = new TextDecoder('utf-8').decode(buf);
+  if (/CHARSET:\s*1252/i.test(texto.slice(0, 400)) || texto.includes('�')) texto = new TextDecoder('windows-1252').decode(buf);
+  const linhas = lerOFX(texto);
+  if (!linhas.length) { alert('Não encontrei lançamentos neste arquivo. Confira se é um .ofx do banco.'); return; }
+  $('#arquivo').value = '';
+  st.linhas = linhas; st.nomeArquivo = arq.name;
+  drop.classList.add('compacto');
+  drop.querySelector('strong').textContent = `Arquivo: ${arq.name} — clique ou arraste outro .ofx para trocar`;
+  identificarTudo(); render();
+}
+$('#arquivo').addEventListener('change', e => abrir(e.target.files[0]));
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over') }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over') }));
+drop.addEventListener('drop', e => abrir(e.dataTransfer.files[0]));
+
+/* ---------- Excel ---------- */
+function exportar() {
+  const XL = window.XLSX;
+  const fmt = '#,##0.00';
+  const cab = ['Data', 'Tipo', 'Contribuinte / Favorecido', 'CPF/CNPJ', 'Contribuição (R$)', 'Despesa (R$)', 'Categoria', 'Observação', 'Identificação', 'Histórico do banco', 'ID do banco'];
+  const linhas = st.linhas.map(l => {
+    const [a, m, d] = l.data.split('-').map(Number);
+    return [new Date(a, m - 1, d), l.tipo, l.nome, fmtDoc(l.doc) + (l.mei ? ' (MEI)' : ''),
+      l.tipo === 'Contribuição' ? l.valor : null, l.tipo === 'Despesa' ? l.valor : null,
+      l.categoria || null, l.obs || null, l.origem ? l.origem : 'PREENCHER', l.historico, l.id.split('|')[0]];
+  });
+  const ws = XL.utils.aoa_to_sheet([cab, ...linhas], { cellDates: true });
+  for (let r = 1; r <= linhas.length; r++) {
+    const c0 = ws[XL.utils.encode_cell({ r, c: 0 })]; if (c0) c0.z = 'dd/mm/yyyy';
+    [4, 5].forEach(c => { const cel = ws[XL.utils.encode_cell({ r, c })]; if (cel) cel.z = fmt; });
+  }
+  ws['!cols'] = [12, 13, 38, 20, 16, 14, 30, 30, 14, 60, 14].map(w => ({ wch: w }));
+  ws['!autofilter'] = { ref: ws['!ref'] };
+
+  // Resumo por categoria — com fórmulas: se você preencher a categoria no Excel, o resumo se atualiza
+  const n = linhas.length + 1;
+  const R = col => `'Lançamentos'!$${col}$2:$${col}$${n}`;
+  const res = [['Resumo do extrato (atualiza sozinho ao preencher as categorias na aba Lançamentos)'],
+    ['Conta', st.conta], ['Período', st.periodo], [], ['Tipo', 'Categoria', 'Qtd', 'Total (R$)']];
+  const totais = {};
+  for (const tipo of ['Contribuição', 'Despesa']) {
+    const colV = tipo === 'Despesa' ? 'F' : 'E';
+    const cats = [...(window.CATEGORIAS[tipo] || [])];
+    st.linhas.forEach(l => { if (l.tipo === tipo && l.categoria && !cats.includes(l.categoria)) cats.push(l.categoria); });
+    const ini = res.length + 1;
+    [...cats.map(c => [c, '"' + c.replace(/"/g, '""') + '"']), ['(a preencher)', '""']].forEach(([nome, crit]) => {
+      const alvo = nome === '(a preencher)' ? '' : nome;
+      const lin = st.linhas.filter(l => l.tipo === tipo && (l.categoria || '') === alvo);
+      res.push([tipo, nome,
+        { t: 'n', v: lin.length, f: `COUNTIFS(${R('B')},"${tipo}",${R('G')},${crit})` },
+        { t: 'n', v: +lin.reduce((s, l) => s + l.valor, 0).toFixed(2), f: `SUMIFS(${R(colV)},${R('B')},"${tipo}",${R('G')},${crit})` }]);
+    });
+    const fim = res.length;
+    const tot = st.linhas.filter(l => l.tipo === tipo).reduce((s, l) => s + l.valor, 0);
+    res.push(['', 'TOTAL ' + (tipo === 'Despesa' ? 'DESPESAS' : 'CONTRIBUIÇÕES'), '', { t: 'n', v: +tot.toFixed(2), f: `SUM(D${ini}:D${fim})` }]);
+    totais[tipo] = { linha: res.length, v: tot };
+    res.push([]);
+  }
+  const tc = totais['Contribuição'], td = totais['Despesa'];
+  res.push(['', 'RESULTADO DO PERÍODO', '', { t: 'n', v: +(tc.v - td.v).toFixed(2), f: `D${tc.linha}-D${td.linha}` }]);
+  if (st.saldo != null) res.push(['', 'Saldo no banco em ' + st.saldoData, '', st.saldo]);
+  res.push(['', 'Linhas a preencher', { t: 'n', v: st.linhas.filter(l => !l.categoria).length, f: `COUNTIFS(${R('B')},"<>",${R('G')},"")` }, '']);
+  const wr = XL.utils.aoa_to_sheet(res);
+  for (let r = 0; r < res.length; r++) { const c = wr[XL.utils.encode_cell({ r, c: 3 })]; if (c && c.t === 'n') c.z = fmt; }
+  wr['!cols'] = [{ wch: 14 }, { wch: 38 }, { wch: 8 }, { wch: 16 }];
+
+  // Listas de categorias (referência para preencher)
+  const max = Math.max(...Object.values(window.CATEGORIAS).map(a => a.length));
+  const cats = [['Categorias de contribuição', 'Categorias de despesa']];
+  for (let i = 0; i < max; i++) cats.push([window.CATEGORIAS['Contribuição'][i] || '', window.CATEGORIAS['Despesa'][i] || '']);
+  const wc = XL.utils.aoa_to_sheet(cats); wc['!cols'] = [{ wch: 32 }, { wch: 34 }];
+
+  const wb = XL.utils.book_new();
+  XL.utils.book_append_sheet(wb, ws, 'Lançamentos');
+  XL.utils.book_append_sheet(wb, wr, 'Resumo');
+  XL.utils.book_append_sheet(wb, wc, 'Categorias');
+  const nome = 'extrato-classificado-' + (st.periodo.split(' a ')[0] || 'ofx').split('/').slice(1).reverse().join('-') + '.xlsx';
+  XL.writeFile(wb, nome);
+}
+$('#exportar').onclick = exportar;
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# dados financeiros nunca vão para o repositório (ele é público)
+*.ofx
+*.OFX
+*.xlsx
+*.xls
+*.csv
